@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Принятие решения</title>
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#f2f2f2; }
+
+/* ===== ЛИД ===== */
+#lead { padding:40px 20px; background:#fff; text-align:center; }
+#lead h1{ margin-bottom:15px; }
+#lead p{ font-size:18px; max-width:700px; margin:0 auto 30px; }
+#startBtn{ padding:15px 30px; font-size:18px; cursor:pointer; }
+
+/* ===== ОСНОВНАЯ СЕТКА ===== */
+#app { display:none; padding:20px; }
+.grid { display:grid; grid-template-columns: 1fr minmax(300px,500px) 1fr; grid-template-rows: auto auto auto; gap:15px; align-items:center; }
+
+/* ===== РЕКЛАМА ===== */
+.ad { background:#ccc; height:90px; display:flex; justify-content:center; align-items:center; font-size:14px; color:#333; }
+.ad.tall{height:250px;}
+.ad.wide{ grid-column:1 / 4; height:90px; }
+
+/* ===== КАРТОЧКА ===== */
+.card { background:#fff; padding:30px; border-radius:8px; text-align:center; }
+.buttons { display:flex; justify-content:space-between; margin-top:30px; }
+button.answer { width:120px; height:60px; font-size:18px; border:2px solid #000; background:#fff; cursor:pointer; }
+button.answer:hover{ background:#eee; }
+
+.result { font-size:22px; font-weight:bold; }
+.green{color:green;} .yellow{color:#b58900;} .red{color:red;} .gray{color:gray;}
+</style>
+</head>
+<body>
+
+<!-- ===== ЛИД ===== -->
+<div id="lead">
+    <h1>Нужно ли тебе это — на самом деле?</h1>
+    <p>
+        50 последовательных вопросов.  
+        Нельзя вернуться назад.  
+        Нельзя угадать результат.  
+        Только честные «да» или «нет».
+    </p>
+    <button id="startBtn">Начать</button>
+</div>
+
+<!-- ===== ПРИЛОЖЕНИЕ ===== -->
+<div id="app">
+    <div class="grid">
+        <!-- Реклама -->
+        <div class="ad tall">Реклама 1</div>
+        <div></div>
+        <div class="ad tall">Реклама 2</div>
+
+        <!-- Центральная карточка -->
+        <div></div>
+        <div class="card" id="card"></div>
+        <div></div>
+
+        <!-- Реклама -->
+        <div class="ad">Реклама 3</div>
+        <div class="ad">Реклама 4</div>
+        <div class="ad">Реклама 5</div>
+
+        <!-- Нижняя реклама -->
+        <div class="ad wide">Реклама 6</div>
+    </div>
+</div>
+
+<script>
+// ===== ВОПРОСЫ =====
+const questions = [
+{t:"Я чувствую внутреннее согласие с этим решением",w:2},{t:"Меня больше толкает страх, чем интерес",w:-2},
+{t:"Это решение делает мою жизнь проще",w:2},{t:"Я боюсь упустить возможность",w:-1},
+{t:"Я выбрал(а) бы это без внешнего давления",w:2},{t:"Мне сложно объяснить себе, зачем мне это",w:-2},
+{t:"Я чувствую ясность, думая об этом",w:2},{t:"Это похоже на повтор старой ошибки",w:-2},
+{t:"Я готов(а) принять последствия",w:1},{t:"Без этого мне кажется, что я хуже других",w:-2},
+{t:"Я чувствую расширение, а не сжатие",w:2},{t:"Я делаю это, чтобы избежать одиночества",w:-2},
+{t:"Это решение поддерживает моё развитие",w:2},{t:"Я соглашаюсь из-за отсутствия альтернатив",w:-2},
+{t:"Это решение честно по отношению к себе",w:2},{t:"Я надеюсь, что всё как-нибудь само решится",w:-1},
+{t:"Я чувствую устойчивость в этом выборе",w:2},{t:"Меня пугает мысль сказать «нет»",w:-2},
+{t:"Я не предаю свои ценности",w:2},{t:"Я иду против себя ради результата",w:-2},
+{t:"Я выбираю это осознанно",w:2},{t:"Я делаю это автоматически",w:-2},
+{t:"Это решение добавляет энергии",w:2},{t:"После размышлений мне становится тяжелее",w:-2},
+{t:"Я готов(а) не торопиться",w:1},{t:"Я боюсь потерять контроль",w:-1},
+{t:"Я чувствую внутреннее «да»",w:2},{t:"Я надеюсь, что это меня спасёт",w:-2},
+{t:"Это решение уважает мои границы",w:2},{t:"Мне придётся сильно ломать себя",w:-2},
+{t:"Я выбираю это из полноты",w:2},{t:"Я боюсь пожалеть, если откажусь",w:-1},
+{t:"Это согласуется с моим будущим",w:2},{t:"Я чувствую давление времени",w:-1},
+{t:"Я могу отказаться без катастрофы",w:1},{t:"Я надеюсь, что это решит мои проблемы",w:-2},
+{t:"Это решение усиливает меня",w:2},{t:"Я не уверен(а), чего хочу",w:-2},
+{t:"Я чувствую внутреннюю опору",w:2},{t:"Я иду на это, потому что «так надо»",w:-2}
+];
+
+let current = 0, score = 0, yesCount = 0, noCount = 0;
+const lead = document.getElementById("lead");
+const app = document.getElementById("app");
+const card = document.getElementById("card");
+
+// ===== НАЧАЛО =====
+document.getElementById("startBtn").addEventListener("click", ()=>{
+    lead.style.display="none";
+    app.style.display="block";
+    renderQuestion();
+});
+
+// ===== РЕНДЕР ВОПРОСА =====
+function renderQuestion() {
+    const q = questions[current];
+    card.innerHTML = `
+        <p>${current+1} / 50</p>
+        <h3>${q.t}</h3>
+        <div class="buttons">
+            <button class="answer" data-answer="yes">ДА</button>
+            <button class="answer" data-answer="no">НЕТ</button>
+        </div>
+    `;
+}
+
+// ===== ДЕЛЕГИРОВАНИЕ КНОПОК =====
+card.addEventListener('click', function(e){
+    if(e.target && e.target.classList.contains('answer')){
+        const isYes = e.target.getAttribute('data-answer') === 'yes';
+        answer(isYes);
+    }
+});
+
+// ===== ОБРАБОТКА ОТВЕТА =====
+function answer(isYes){
+    const q = questions[current];
+    if(isYes) { score += q.w; yesCount++; } 
+    else { score -= q.w; noCount++; }
+
+    current++;
+    if(current < questions.length) renderQuestion();
+    else showResult();
+}
+
+// ===== РЕЗУЛЬТАТ =====
+function showResult(){
+    let text, cls;
+    if(yesCount===50 || noCount===50) { text="Результат искажён: однотипные ответы"; cls="gray"; }
+    else if(score >= 45) { text="🟢 Да. Это решение поддерживает тебя."; cls="green"; }
+    else if(score <= -45) { text="🔴 Нет. Это не твой выбор."; cls="red"; }
+    else { text="🟡 Пауза. Нужно больше времени и честности."; cls="yellow"; }
+
+    card.innerHTML = `<div class="result ${cls}">${text}</div>`;
+}
+</script>
+
+</body>
+</html>
+
